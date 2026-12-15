@@ -1,0 +1,168 @@
+{
+  "entities": {
+    "TenantSettings": {
+      "title": "TenantSettings",
+      "description": "Configuración multi-empresa de Confecciones Fernan2s C.A., tasa BCV vigente y correlativos fiscales.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "companyName": { "type": "string" },
+        "rif": { "type": "string" },
+        "city": { "type": "string" },
+        "state": { "type": "string" },
+        "bcvRate": { "type": "number" },
+        "fiscalMode": { "type": "string", "enum": ["IMPRENTA_DIGITAL", "MAQUINA_FISCAL", "CONTINGENCIA"] },
+        "nextSequence": { "type": "integer" },
+        "periodClosed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Must be written with FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Must be written with FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "companyName", "rif", "city", "state", "bcvRate", "fiscalMode", "nextSequence", "periodClosed", "createdAt", "updatedAt"]
+    },
+    "FiscalDocument": {
+      "title": "FiscalDocument",
+      "description": "Documento fiscal inmutable (Factura, Nota de Crédito o Nota de Débito) emitido bajo Providencia SNAT/2026/00093.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "idempotencyKey": { "type": "string" },
+        "docType": { "type": "string", "enum": ["FACTURA", "NOTA_CREDITO", "NOTA_DEBITO"] },
+        "status": { "type": "string", "enum": ["PENDING_OFFLINE", "CERTIFIED", "CONTINGENCY_RECORDED"] },
+        "providerMode": { "type": "string", "enum": ["IMPRENTA_DIGITAL", "MAQUINA_FISCAL", "CONTINGENCIA"] },
+        "documentNumber": { "type": "string" },
+        "controlNumber": { "type": "string" },
+        "linkedControlNumber": { "type": "string" },
+        "customerRif": { "type": "string" },
+        "customerName": { "type": "string" },
+        "itemsSummary": { "type": "string" },
+        "paymentSummary": { "type": "string" },
+        "frozenBcvRate": { "type": "number" },
+        "exemptBaseVes": { "type": "number" },
+        "taxableBaseVes": { "type": "number" },
+        "ivaVes": { "type": "number" },
+        "igtfBaseVes": { "type": "number" },
+        "igtfVes": { "type": "number" },
+        "grandTotalVes": { "type": "number" },
+        "grandTotalUsd": { "type": "number" },
+        "balanceDueUsd": { "type": "number" },
+        "changeDueUsd": { "type": "number" },
+        "qrPayload": { "type": "string" },
+        "officialTimestampIso": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Must be written with FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Must be written with FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "idempotencyKey", "docType", "status", "providerMode", "documentNumber", "controlNumber", "customerRif", "customerName", "itemsSummary", "paymentSummary", "frozenBcvRate", "exemptBaseVes", "taxableBaseVes", "ivaVes", "igtfBaseVes", "igtfVes", "grandTotalVes", "grandTotalUsd", "balanceDueUsd", "changeDueUsd", "qrPayload", "officialTimestampIso", "createdAt", "updatedAt"]
+    },
+    "ProductionOrder": {
+      "title": "ProductionOrder",
+      "description": "Orden de confección de uniformes Make-to-Order con matriz de tallas/colores, anticipos y etapas de taller.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "orderCode": { "type": "string" },
+        "customerRif": { "type": "string" },
+        "customerName": { "type": "string" },
+        "garmentLine": { "type": "string" },
+        "sizeMatrixSummary": { "type": "string" },
+        "customizationNotes": { "type": "string" },
+        "stage": { "type": "string", "enum": ["COTIZACION", "PEDIDO_ANTICIPO", "CORTE", "COSTURA", "BORDADO", "CALIDAD", "EMPAQUE", "DESPACHO", "FACTURADO"] },
+        "totalUnits": { "type": "integer" },
+        "deliveredUnits": { "type": "integer" },
+        "estimatedTotalUsd": { "type": "number" },
+        "advancePaidUsd": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Must be written with FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Must be written with FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "orderCode", "customerRif", "customerName", "garmentLine", "sizeMatrixSummary", "customizationNotes", "stage", "totalUnits", "deliveredUnits", "estimatedTotalUsd", "advancePaidUsd", "createdAt", "updatedAt"]
+    },
+    "InventoryItem": {
+      "title": "InventoryItem",
+      "description": "Materia prima textil (rollos, hilos, botones, cierres) o producto terminado con receta BOM y merma de corte.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "sku": { "type": "string" },
+        "name": { "type": "string" },
+        "itemKind": { "type": "string", "enum": ["RAW_MATERIAL", "FINISHED_GOOD"] },
+        "unitMeasure": { "type": "string" },
+        "lotTone": { "type": "string" },
+        "stockQty": { "type": "number" },
+        "minStockQty": { "type": "number" },
+        "weightedAvgCostUsd": { "type": "number" },
+        "bomMetersPerUnit": { "type": "number" },
+        "bomWastePercent": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Must be written with FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Must be written with FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "sku", "name", "itemKind", "unitMeasure", "lotTone", "stockQty", "minStockQty", "weightedAvgCostUsd", "bomMetersPerUnit", "bomWastePercent", "createdAt", "updatedAt"]
+    },
+    "PaymentRecord": {
+      "title": "PaymentRecord",
+      "description": "Registro inmutable de cobro CxC, anticipo o retención IVA/ISLR con diferencial cambiario.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "receiptCode": { "type": "string" },
+        "paymentKind": { "type": "string", "enum": ["COBRO_CXC", "ANTICIPO", "RETENCION"] },
+        "referenceDocNumber": { "type": "string" },
+        "customerRif": { "type": "string" },
+        "customerName": { "type": "string" },
+        "method": { "type": "string" },
+        "amountUsd": { "type": "number" },
+        "emissionBcvRate": { "type": "number" },
+        "settlementBcvRate": { "type": "number" },
+        "differentialVes": { "type": "number" },
+        "ivaWithheldVes": { "type": "number" },
+        "islrWithheldVes": { "type": "number" },
+        "voucherNumber": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Must be written with FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Must be written with FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "receiptCode", "paymentKind", "referenceDocNumber", "customerRif", "customerName", "method", "amountUsd", "emissionBcvRate", "settlementBcvRate", "differentialVes", "ivaWithheldVes", "islrWithheldVes", "voucherNumber", "createdAt", "updatedAt"]
+    },
+    "JournalEntry": {
+      "title": "JournalEntry",
+      "description": "Asiento contable automático balanceado (Debe == Haber) generado por eventos del negocio.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "eventType": { "type": "string", "enum": ["FACTURA_EMITIDA", "NOTA_CREDITO_EMITIDA", "ANTICIPO_REGISTRADO", "CONSUMO_TALLER_BOM", "PAGO_REGISTRADO"] },
+        "referenceNumber": { "type": "string" },
+        "description": { "type": "string" },
+        "linesSummary": { "type": "string" },
+        "totalDebitVes": { "type": "number" },
+        "totalCreditVes": { "type": "number" },
+        "balanced": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Must be written with FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Must be written with FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "eventType", "referenceNumber", "description", "linesSummary", "totalDebitVes", "totalCreditVes", "balanced", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/tenant_settings/{configId}": {
+      "schema": { "$ref": "#/entities/TenantSettings" },
+      "description": "Configuración multi-empresa, tasa BCV y secuencia fiscal por operador autenticado."
+    },
+    "/users/{userId}/fiscal_documents/{docId}": {
+      "schema": { "$ref": "#/entities/FiscalDocument" },
+      "description": "Documentos fiscales certificados inmutables (Facturas, Notas de Crédito, Notas de Débito)."
+    },
+    "/users/{userId}/production_orders/{orderId}": {
+      "schema": { "$ref": "#/entities/ProductionOrder" },
+      "description": "Órdenes de confección de uniformes y avance por etapas de taller."
+    },
+    "/users/{userId}/inventory_items/{itemId}": {
+      "schema": { "$ref": "#/entities/InventoryItem" },
+      "description": "Catálogo de materia prima textil, producto terminado y parámetros BOM."
+    },
+    "/users/{userId}/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/PaymentRecord" },
+      "description": "Cobros CxC, anticipos y retenciones IVA/ISLR con diferencial cambiario."
+    },
+    "/users/{userId}/journal_entries/{entryId}": {
+      "schema": { "$ref": "#/entities/JournalEntry" },
+      "description": "Libro diario automatizado con asientos balanceados Debe == Haber."
+    }
+  }
+}

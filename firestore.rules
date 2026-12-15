@@ -1,0 +1,288 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Hardened Global Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- Validation Blueprints (Anti-Update-Gap) ---
+    function isValidTenantSettings(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.companyName is string && data.companyName.size() >= 2 && data.companyName.size() <= 160 &&
+        data.rif is string && data.rif.size() >= 5 && data.rif.size() <= 24 &&
+        data.city is string && data.city.size() >= 2 && data.city.size() <= 80 &&
+        data.state is string && data.state.size() >= 2 && data.state.size() <= 80 &&
+        data.bcvRate is number && data.bcvRate > 0 && data.bcvRate <= 10000000 &&
+        data.fiscalMode in ['IMPRENTA_DIGITAL', 'MAQUINA_FISCAL', 'CONTINGENCIA'] &&
+        data.nextSequence is int && data.nextSequence >= 1 && data.nextSequence <= 999999999 &&
+        data.periodClosed is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFiscalDocument(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.idempotencyKey is string && data.idempotencyKey.size() >= 6 && data.idempotencyKey.size() <= 80 &&
+        data.docType in ['FACTURA', 'NOTA_CREDITO', 'NOTA_DEBITO'] &&
+        data.status in ['PENDING_OFFLINE', 'CERTIFIED', 'CONTINGENCY_RECORDED'] &&
+        data.providerMode in ['IMPRENTA_DIGITAL', 'MAQUINA_FISCAL', 'CONTINGENCIA'] &&
+        data.documentNumber is string && data.documentNumber.size() >= 3 && data.documentNumber.size() <= 40 &&
+        data.controlNumber is string && data.controlNumber.size() >= 3 && data.controlNumber.size() <= 40 &&
+        (!('linkedControlNumber' in data) || (data.linkedControlNumber is string && data.linkedControlNumber.size() <= 40)) &&
+        data.customerRif is string && data.customerRif.size() >= 5 && data.customerRif.size() <= 24 &&
+        data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 160 &&
+        data.itemsSummary is string && data.itemsSummary.size() >= 2 && data.itemsSummary.size() <= 1500 &&
+        data.paymentSummary is string && data.paymentSummary.size() >= 2 && data.paymentSummary.size() <= 500 &&
+        data.frozenBcvRate is number && data.frozenBcvRate > 0 &&
+        data.exemptBaseVes is number && data.exemptBaseVes >= 0 &&
+        data.taxableBaseVes is number && data.taxableBaseVes >= 0 &&
+        data.ivaVes is number && data.ivaVes >= 0 &&
+        data.igtfBaseVes is number && data.igtfBaseVes >= 0 &&
+        data.igtfVes is number && data.igtfVes >= 0 &&
+        data.grandTotalVes is number && data.grandTotalVes >= 0 &&
+        data.grandTotalUsd is number && data.grandTotalUsd >= 0 &&
+        data.balanceDueUsd is number && data.balanceDueUsd >= 0 && data.balanceDueUsd <= data.grandTotalUsd + 0.05 &&
+        data.changeDueUsd is number && data.changeDueUsd >= 0 &&
+        data.qrPayload is string && data.qrPayload.size() >= 5 && data.qrPayload.size() <= 600 &&
+        data.officialTimestampIso is string && data.officialTimestampIso.size() >= 10 && data.officialTimestampIso.size() <= 40 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidProductionOrder(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.orderCode is string && data.orderCode.size() >= 3 && data.orderCode.size() <= 40 &&
+        data.customerRif is string && data.customerRif.size() >= 5 && data.customerRif.size() <= 24 &&
+        data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 160 &&
+        data.garmentLine is string && data.garmentLine.size() >= 2 && data.garmentLine.size() <= 120 &&
+        data.sizeMatrixSummary is string && data.sizeMatrixSummary.size() >= 2 && data.sizeMatrixSummary.size() <= 400 &&
+        data.customizationNotes is string && data.customizationNotes.size() <= 400 &&
+        data.stage in ['COTIZACION', 'PEDIDO_ANTICIPO', 'CORTE', 'COSTURA', 'BORDADO', 'CALIDAD', 'EMPAQUE', 'DESPACHO', 'FACTURADO'] &&
+        data.totalUnits is int && data.totalUnits >= 1 && data.totalUnits <= 100000 &&
+        data.deliveredUnits is int && data.deliveredUnits >= 0 && data.deliveredUnits <= data.totalUnits &&
+        data.estimatedTotalUsd is number && data.estimatedTotalUsd >= 0 &&
+        data.advancePaidUsd is number && data.advancePaidUsd >= 0 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidInventoryItem(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.sku is string && data.sku.size() >= 2 && data.sku.size() <= 40 &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 140 &&
+        data.itemKind in ['RAW_MATERIAL', 'FINISHED_GOOD'] &&
+        data.unitMeasure is string && data.unitMeasure.size() >= 1 && data.unitMeasure.size() <= 30 &&
+        data.lotTone is string && data.lotTone.size() <= 80 &&
+        data.stockQty is number && data.stockQty >= 0 &&
+        data.minStockQty is number && data.minStockQty >= 0 &&
+        data.weightedAvgCostUsd is number && data.weightedAvgCostUsd >= 0 &&
+        data.bomMetersPerUnit is number && data.bomMetersPerUnit >= 0 &&
+        data.bomWastePercent is number && data.bomWastePercent >= 0 && data.bomWastePercent <= 60 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPaymentRecord(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.receiptCode is string && data.receiptCode.size() >= 3 && data.receiptCode.size() <= 40 &&
+        data.paymentKind in ['COBRO_CXC', 'ANTICIPO', 'RETENCION'] &&
+        data.referenceDocNumber is string && data.referenceDocNumber.size() >= 2 && data.referenceDocNumber.size() <= 40 &&
+        data.customerRif is string && data.customerRif.size() >= 5 && data.customerRif.size() <= 24 &&
+        data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 160 &&
+        data.method is string && data.method.size() >= 2 && data.method.size() <= 60 &&
+        data.amountUsd is number && data.amountUsd >= 0 &&
+        data.emissionBcvRate is number && data.emissionBcvRate > 0 &&
+        data.settlementBcvRate is number && data.settlementBcvRate > 0 &&
+        data.differentialVes is number &&
+        data.ivaWithheldVes is number && data.ivaWithheldVes >= 0 &&
+        data.islrWithheldVes is number && data.islrWithheldVes >= 0 &&
+        data.voucherNumber is string && data.voucherNumber.size() <= 40 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidJournalEntry(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.eventType in ['FACTURA_EMITIDA', 'NOTA_CREDITO_EMITIDA', 'ANTICIPO_REGISTRADO', 'CONSUMO_TALLER_BOM', 'PAGO_REGISTRADO'] &&
+        data.referenceNumber is string && data.referenceNumber.size() >= 2 && data.referenceNumber.size() <= 50 &&
+        data.description is string && data.description.size() >= 3 && data.description.size() <= 300 &&
+        data.linesSummary is string && data.linesSummary.size() >= 3 && data.linesSummary.size() <= 2000 &&
+        data.totalDebitVes is number && data.totalDebitVes > 0 &&
+        data.totalCreditVes is number && data.totalCreditVes > 0 &&
+        data.totalDebitVes == data.totalCreditVes &&
+        data.balanced == true &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // --- User-Scoped Multi-Tenant Collections ---
+    match /users/{userId} {
+      allow read, write: if false;
+
+      match /tenant_settings/{configId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(configId);
+        allow create: if isOwner(userId) && isValidId(configId) &&
+          incoming().keys().hasAll(['userId', 'companyName', 'rif', 'city', 'state', 'bcvRate', 'fiscalMode', 'nextSequence', 'periodClosed', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'companyName', 'rif', 'city', 'state', 'bcvRate', 'fiscalMode', 'nextSequence', 'periodClosed', 'createdAt', 'updatedAt']) &&
+          isValidTenantSettings(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(configId) &&
+          isValidTenantSettings(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['companyName', 'rif', 'city', 'state', 'bcvRate', 'fiscalMode', 'nextSequence', 'periodClosed', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      // DOCUMENTOS FISCALES: INMUTABLES TRAS CERTIFICACIÓN (SNAT/2026/00093)
+      match /fiscal_documents/{docId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(docId);
+        allow create: if isOwner(userId) && isValidId(docId) &&
+          incoming().keys().hasAll([
+            'userId', 'idempotencyKey', 'docType', 'status', 'providerMode',
+            'documentNumber', 'controlNumber', 'customerRif', 'customerName',
+            'itemsSummary', 'paymentSummary', 'frozenBcvRate', 'exemptBaseVes',
+            'taxableBaseVes', 'ivaVes', 'igtfBaseVes', 'igtfVes',
+            'grandTotalVes', 'grandTotalUsd', 'balanceDueUsd', 'changeDueUsd',
+            'qrPayload', 'officialTimestampIso', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'idempotencyKey', 'docType', 'status', 'providerMode',
+            'documentNumber', 'controlNumber', 'linkedControlNumber', 'customerRif', 'customerName',
+            'itemsSummary', 'paymentSummary', 'frozenBcvRate', 'exemptBaseVes',
+            'taxableBaseVes', 'ivaVes', 'igtfBaseVes', 'igtfVes',
+            'grandTotalVes', 'grandTotalUsd', 'balanceDueUsd', 'changeDueUsd',
+            'qrPayload', 'officialTimestampIso', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidFiscalDocument(incoming(), userId);
+        // Solo se permite rebajar balanceDueUsd (CxC) en facturas con saldo; montos fiscales son estrictamente inmutables
+        allow update: if isOwner(userId) && isValidId(docId) &&
+          isValidFiscalDocument(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          existing().balanceDueUsd > 0 &&
+          incoming().balanceDueUsd <= existing().balanceDueUsd &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['balanceDueUsd', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      match /production_orders/{orderId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(orderId);
+        allow create: if isOwner(userId) && isValidId(orderId) &&
+          incoming().keys().hasAll([
+            'userId', 'orderCode', 'customerRif', 'customerName', 'garmentLine',
+            'sizeMatrixSummary', 'customizationNotes', 'stage', 'totalUnits',
+            'deliveredUnits', 'estimatedTotalUsd', 'advancePaidUsd', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'orderCode', 'customerRif', 'customerName', 'garmentLine',
+            'sizeMatrixSummary', 'customizationNotes', 'stage', 'totalUnits',
+            'deliveredUnits', 'estimatedTotalUsd', 'advancePaidUsd', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidProductionOrder(incoming(), userId);
+        // Terminal state lock: una orden FACTURADO no puede ser modificada
+        allow update: if isOwner(userId) && isValidId(orderId) &&
+          isValidProductionOrder(incoming(), userId) &&
+          existing().stage != 'FACTURADO' &&
+          incoming().userId == existing().userId &&
+          incoming().orderCode == existing().orderCode &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['stage', 'deliveredUnits', 'advancePaidUsd', 'customizationNotes', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(orderId) && existing().stage == 'COTIZACION';
+      }
+
+      match /inventory_items/{itemId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(itemId);
+        allow create: if isOwner(userId) && isValidId(itemId) &&
+          incoming().keys().hasAll([
+            'userId', 'sku', 'name', 'itemKind', 'unitMeasure', 'lotTone',
+            'stockQty', 'minStockQty', 'weightedAvgCostUsd', 'bomMetersPerUnit',
+            'bomWastePercent', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'sku', 'name', 'itemKind', 'unitMeasure', 'lotTone',
+            'stockQty', 'minStockQty', 'weightedAvgCostUsd', 'bomMetersPerUnit',
+            'bomWastePercent', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidInventoryItem(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(itemId) &&
+          isValidInventoryItem(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().sku == existing().sku &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['stockQty', 'weightedAvgCostUsd', 'lotTone', 'bomWastePercent', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(itemId);
+      }
+
+      match /payments/{paymentId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(paymentId);
+        allow create: if isOwner(userId) && isValidId(paymentId) &&
+          incoming().keys().hasAll([
+            'userId', 'receiptCode', 'paymentKind', 'referenceDocNumber',
+            'customerRif', 'customerName', 'method', 'amountUsd',
+            'emissionBcvRate', 'settlementBcvRate', 'differentialVes',
+            'ivaWithheldVes', 'islrWithheldVes', 'voucherNumber', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'receiptCode', 'paymentKind', 'referenceDocNumber',
+            'customerRif', 'customerName', 'method', 'amountUsd',
+            'emissionBcvRate', 'settlementBcvRate', 'differentialVes',
+            'ivaWithheldVes', 'islrWithheldVes', 'voucherNumber', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidPaymentRecord(incoming(), userId);
+        allow update: if false;
+        allow delete: if false;
+      }
+
+      match /journal_entries/{entryId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(entryId);
+        allow create: if isOwner(userId) && isValidId(entryId) &&
+          incoming().keys().hasAll([
+            'userId', 'eventType', 'referenceNumber', 'description',
+            'linesSummary', 'totalDebitVes', 'totalCreditVes', 'balanced',
+            'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'eventType', 'referenceNumber', 'description',
+            'linesSummary', 'totalDebitVes', 'totalCreditVes', 'balanced',
+            'createdAt', 'updatedAt'
+          ]) &&
+          isValidJournalEntry(incoming(), userId);
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+  }
+}

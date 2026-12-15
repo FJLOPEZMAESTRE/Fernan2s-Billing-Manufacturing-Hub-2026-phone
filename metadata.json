@@ -1,0 +1,8 @@
+{
+  "name": "Remix Fernan2s Hub",
+  "description": "Sistema integral de facturación fiscal (SNAT/2026/00093), taller de confección de uniformes, inventario BOM, CxC y contabilidad automática para Confecciones Fernan2s C.A.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
